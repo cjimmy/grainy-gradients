@@ -5,11 +5,14 @@ import styled from 'styled-components';
 import { SliderInput } from '~/components/CodeBlocks/subcomponents';
 import {
   AnyGradientType,
-  ColorStopType,
   ConicGradientType,
+  isGradientKind,
+  LinearGradientType,
   RadialGradientType,
 } from '~/components/store';
 import { ColorPicker, ChromePickerColor } from './ColorPicker';
+
+type GradientPatch = Partial<LinearGradientType & RadialGradientType & ConicGradientType>;
 
 interface IGradientRow {
   gradient: AnyGradientType;
@@ -27,11 +30,10 @@ export const GradientRow: React.FC<IGradientRow> = ({
 }) => {
   const { type: gradientType, isVisible, stops } = gradient;
 
-  const updateProp = (k: string, v: string | boolean | ColorStopType[] | number) => {
-    const newGradient = Object.assign({}, gradient);
-    newGradient[k] = v;
+  const updateGradient = (patch: GradientPatch) => {
+    const newGradient = { ...gradient, ...patch } as AnyGradientType;
     // add default values for radial and conic gradients
-    if (k === 'type' && !('posX' in newGradient)) {
+    if (patch.type && !('posX' in newGradient)) {
       (newGradient as RadialGradientType | ConicGradientType).posX = 50;
       (newGradient as RadialGradientType | ConicGradientType).posY = 50;
     }
@@ -46,7 +48,11 @@ export const GradientRow: React.FC<IGradientRow> = ({
             <Form.Item style={{ marginBottom: 0 }}>
               <Select
                 value={gradientType}
-                onChange={(v: string) => updateProp('type', v)}
+                onChange={(v: string) => {
+                  if (isGradientKind(v)) {
+                    updateGradient({ type: v });
+                  }
+                }}
                 style={{ width: 130 }}
                 disabled={!isVisible}
               >
@@ -60,19 +66,19 @@ export const GradientRow: React.FC<IGradientRow> = ({
               color={stops[0].color}
               style={{ padding: 0 }}
               onChange={(c: ChromePickerColor) =>
-                updateProp('stops', [{ color: c.rgb, offset: 0 }, stops[1]])
+                updateGradient({ stops: [{ color: c.rgb, offset: 0 }, stops[1]] })
               }
             />
             <ColorPicker
               label="Color 2"
               color={stops[stops.length - 1].color}
               onChange={(c: ChromePickerColor) =>
-                updateProp('stops', [stops[0], { color: c.rgb, offset: 1 }])
+                updateGradient({ stops: [stops[0], { color: c.rgb, offset: 1 }] })
               }
             />
           </TopRowLeft>
           <TopRowRight>
-            <VisibilityIcon onClick={() => updateProp('isVisible', !isVisible)}>
+            <VisibilityIcon onClick={() => updateGradient({ isVisible: !isVisible })}>
               {isVisible ? (
                 <Tooltip title="Hide">
                   <EyeOutlined />
@@ -101,7 +107,7 @@ export const GradientRow: React.FC<IGradientRow> = ({
             tipFormatter={(v) => `${v}°`}
             onChange={(val: number) => {
               if (gradient.angle !== val) {
-                updateProp('angle', val);
+                updateGradient({ angle: val });
               }
             }}
             value={typeof gradient.angle === 'number' ? gradient.angle : 0}
@@ -118,7 +124,7 @@ export const GradientRow: React.FC<IGradientRow> = ({
               max={150}
               onChange={(val: number) => {
                 if (gradient.posX !== val) {
-                  updateProp('posX', val);
+                  updateGradient({ posX: val });
                 }
               }}
               value={typeof gradient.posX === 'number' ? gradient.posX : 0}
@@ -132,7 +138,7 @@ export const GradientRow: React.FC<IGradientRow> = ({
               max={150}
               onChange={(val: number) => {
                 if (gradient.posY !== val) {
-                  updateProp('posY', val);
+                  updateGradient({ posY: val });
                 }
               }}
               value={typeof gradient.posY === 'number' ? gradient.posY : 0}
