@@ -24,11 +24,19 @@ export const SliderInput: React.FC<ISliderInput> = (props) => {
       numericValue = min; // Default to min if input is cleared
     } else if (typeof valueFromAntInput === 'string') {
       const parsed = parseFloat(valueFromAntInput); // parseFloat can handle strings like "100px" -> 100
-      numericValue = isNaN(parsed) ? min : parsed; // Default to min if parsing fails
-    } else { // It's a number
-      numericValue = valueFromAntInput;
+      numericValue = Number.isFinite(parsed) ? parsed : min; // Default to min if parsing fails
+    } else {
+      // It's a number
+      numericValue = Number.isFinite(valueFromAntInput) ? valueFromAntInput : min;
     }
-    
+
+    if (numericValue < min) {
+      numericValue = min;
+    }
+    if (max !== undefined && numericValue > max) {
+      numericValue = max;
+    }
+
     // Ensure the final numericValue is passed to the parent onChange
     onChange(numericValue);
   };
@@ -54,6 +62,7 @@ export const SliderInput: React.FC<ISliderInput> = (props) => {
           step={step}
           style={{ margin: '0 16px' }}
           min={min}
+          max={max}
           value={value}
           onChange={handleInputNumberChange}
           formatter={tipFormatter}
