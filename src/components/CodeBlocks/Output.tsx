@@ -3,11 +3,27 @@ import React from 'react';
 import styled from 'styled-components';
 import { useShallow } from 'zustand/react/shallow';
 import { breakpoints } from '~/components/layout';
-import { ColorType, useInputStore, InputState, SvgPropsType, CssPropsType, FilterPropsType } from '~/components/store';
+import {
+  ColorType,
+  useInputStore,
+  InputState,
+  SvgPropsType,
+  CssPropsType,
+  FilterPropsType,
+} from '~/components/store';
 
 export const symbols = /[\r\n%#()<>?[\\\]^`{|}]/g;
 
-export const rgbToString = ({ r, g, b, a }: ColorType) => `rgba(${r},${g},${b},${a})`;
+const clampNumber = (val: number, min: number, max: number, fallback: number) =>
+  Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : fallback;
+
+export const rgbToString = ({ r, g, b, a }: ColorType) =>
+  `rgba(${clampNumber(r, 0, 255, 0)},${clampNumber(g, 0, 255, 0)},${clampNumber(
+    b,
+    0,
+    255,
+    0
+  )},${clampNumber(a, 0, 1, 1)})`;
 
 const Output: React.FC = () => {
   const [svgProps, cssProps, filterProps] = useInputStore(
@@ -17,9 +33,13 @@ const Output: React.FC = () => {
       state.filterProps,
     ])
   );
-  const { size, baseFrequency, numOctaves } = svgProps;
+  const size = clampNumber(svgProps.size, 1, 400, 250);
+  const baseFrequency = clampNumber(svgProps.baseFrequency, 0, 10, 0.65);
+  const numOctaves = clampNumber(svgProps.numOctaves, 0, 6, 3);
   const { gradients, showTransparency } = cssProps;
-  const { brightness, contrast, invert } = filterProps;
+  const contrast = clampNumber(filterProps.contrast, 100, 1000, 170);
+  const brightness = clampNumber(filterProps.brightness, 100, 1500, 1000);
+  const { invert } = filterProps;
 
   const svgString = `<!-- svg: first layer -->
 <svg viewBox='0 0 ${size} ${size}' xmlns='http://www.w3.org/2000/svg'>
@@ -34,6 +54,11 @@ const Output: React.FC = () => {
   <rect width='100%' height='100%' filter='url(#noiseFilter)'/>
 </svg>`;
 
+  const encodedNoiseBg = `url("data:image/svg+xml,${svgString.replace(
+    symbols,
+    encodeURIComponent
+  )}")`;
+
   const gradientsString = gradients
     .filter((grad) => grad.isVisible)
     .map(
@@ -43,35 +68,27 @@ const Output: React.FC = () => {
         )}, ${rgbToString(grad.stops[1].color)})`
     );
 
-  const gradientCss = `/* css gradient: second layer */
-{
-  width: 250px;
-  height: 250px;
-  background: ${gradientsString.join(', ')} ${showTransparency ? ', url(/checkers.png)' : ''};
-  /* filter: contrast(${contrast}%) brightness(${brightness}%)${invert ? ' invert(100%)' : ''}; */
-}`;
+  const gradientBackground = [
+    ...gradientsString,
+    ...(showTransparency ? ['url(/checkers.png)'] : []),
+  ].join(', ');
 
-  const liveCss = `
-width: 250px;
-height: 250px;
-background: ${gradientsString.join(', ')}, url("data:image/svg+xml,${svgString.replace(
-    symbols,
-    encodeURIComponent
-  )}");
-filter: contrast(${contrast}%) brightness(${brightness}%)${invert ? ' invert(100%)' : ''};
-`;
+  const filterBackground = [...gradientsString, encodedNoiseBg].join(', ');
+  const filterValue = `contrast(${contrast}%) brightness(${brightness}%)${
+    invert ? ' invert(100%)' : ''
+  }`;
 
   return (
     <Container>
       <OutputSection>
-        <Noise size={size} code={svgString} />
+        <Noise style={{ width: `${size}px`, height: `${size}px`, background: encodedNoiseBg }} />
       </OutputSection>
       <OutputSection>
-        <Gradient css={gradientCss} />
+        <Gradient style={{ background: gradientBackground }} />
       </OutputSection>
       <OutputSection>
         <FilterShadow />
-        <Filter css={liveCss} />
+        <Filter style={{ background: filterBackground, filter: filterValue }} />
       </OutputSection>
     </Container>
   );
@@ -101,23 +118,13 @@ const Container = styled.div`
   }
 `;
 
-type NoiseProps = {
-  size: number;
-  code: string;
-};
-// prettier-ignore
-const Noise = styled.div<NoiseProps>`
-  width: ${(p) => p.size}px;
-  height: ${(p) => p.size}px;
-  background: url("data:image/svg+xml,${(p) => p.code.replace(symbols, encodeURIComponent)}");
+const Noise = styled.div`
   box-shadow: rgb(50 50 93 / 23%) 0px 30px 60px -15px, rgb(0 0 0 / 32%) 0px 18px 36px -18px;
 `;
 
-type GradientProps = {
-  css: string;
-};
-const Gradient = styled.div<GradientProps>`
-  ${(p) => p.css}
+const Gradient = styled.div`
+  width: 250px;
+  height: 250px;
   box-shadow: rgb(50 50 93 / 23%) 0px 30px 60px -15px, rgb(0 0 0 / 32%) 0px 18px 36px -18px;
 `;
 
@@ -141,9 +148,7 @@ const FilterShadow = styled.div`
   box-shadow: rgb(50 50 93 / 23%) 0px 30px 60px -15px, rgb(0 0 0 / 32%) 0px 18px 36px -18px;
 `;
 
-type FilterProps = {
-  css: string;
-};
-const Filter = styled.div<FilterProps>`
-  ${(p) => p.css}
+const Filter = styled.div`
+  width: 250px;
+  height: 250px;
 `;

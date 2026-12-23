@@ -24,9 +24,14 @@ export type ColorStopType = {
   offset: number;
 };
 
+export type GradientKind = 'linear' | 'radial' | 'conic';
+
+export const isGradientKind = (value: string): value is GradientKind =>
+  value === 'linear' || value === 'radial' || value === 'conic';
+
 type BaseGradientType = {
   id: string;
-  type: string;
+  type: GradientKind;
   stops: ColorStopType[];
   isVisible: boolean;
   isRepeating?: boolean;
@@ -69,8 +74,8 @@ const initialSvgProps = {
   numOctaves: 3,
 };
 
-export const defaultGradient = {
-  id: `grad-${Math.random().toString(36).substr(2, 9)}`,
+export const defaultGradient: LinearGradientType = {
+  id: 'grad-default',
   type: 'linear',
   isVisible: true,
   angle: 0,
@@ -88,8 +93,8 @@ export const defaultGradient = {
 
 export function getRandomGradient(): AnyGradientType {
   return {
-    id: `grad-${Math.random().toString(36).substr(2, 9)}`,
-    type: getRandomFrom(['linear', 'radial', 'conic']),
+    id: `grad-${Math.random().toString(36).slice(2, 11)}`,
+    type: getRandomFrom<GradientKind>(['linear', 'radial', 'conic']),
     isVisible: true,
     angle: getRandomFrom([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]),
     posX: 50,
